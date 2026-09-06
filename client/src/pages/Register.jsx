@@ -12,7 +12,6 @@
 import { useState } from "react";
 
 import { registerUser } from "../services/auth.service.js";
-
 import { useAuth } from "../context/AuthContext.jsx";
 
 
@@ -20,40 +19,22 @@ const Register = ({ onSwitchToLogin }) => {
 
     const { login } = useAuth();
 
-
-    /*
-    |--------------------------------------------------------------------------
-    | Form State
-    |--------------------------------------------------------------------------
-    */
-
+    // These values only belong to this form, so local state is enough.
     const [name, setName] = useState("");
-
     const [email, setEmail] = useState("");
-
     const [password, setPassword] = useState("");
-
-    const [confirmPassword, setConfirmPassword] =
-        useState("");
+    const [confirmPassword, setConfirmPassword] = useState("");
 
     const [loading, setLoading] = useState(false);
-
     const [error, setError] = useState("");
+    const [showPassword, setShowPassword] = useState(false);
 
-    const [showPassword, setShowPassword] =
-        useState(false);
-
-
-    /*
-    |--------------------------------------------------------------------------
-    | Register
-    |--------------------------------------------------------------------------
-    */
 
     const handleSubmit = async (event) => {
 
         event.preventDefault();
 
+        // Clear the previous message before validating the new submission.
         setError("");
 
 
@@ -91,33 +72,18 @@ const Register = ({ onSwitchToLogin }) => {
 
             setLoading(true);
 
-
-            /*
-            ----------------------------------------------------------
-            Register user
-            ----------------------------------------------------------
-            */
-
             const data = await registerUser({
-
                 name,
                 email,
                 password,
-
             });
 
 
-            /*
-            ----------------------------------------------------------
-            Automatically log the user in.
-            ----------------------------------------------------------
-            */
-
+            // Log the user in immediately after registration so they
+            // don't have to submit the same credentials a second time.
             await login({
-
                 email,
                 password,
-
             });
 
 
@@ -148,11 +114,17 @@ const Register = ({ onSwitchToLogin }) => {
 
     return (
 
-        <section style={styles.card}>
+        <section
+            style={styles.card}
+            aria-labelledby="register-title"
+        >
 
             <div style={styles.header}>
 
-                <h2 style={styles.title}>
+                <h2
+                    id="register-title"
+                    style={styles.title}
+                >
                     Create your account
                 </h2>
 
@@ -165,13 +137,22 @@ const Register = ({ onSwitchToLogin }) => {
 
             {error && (
 
-                <div style={styles.error}>
+                <div
+                    style={styles.error}
+                    role="alert"
+                    aria-live="assertive"
+                >
 
-                    <span style={styles.errorIcon}>
+                    <span
+                        style={styles.errorIcon}
+                        aria-hidden="true"
+                    >
                         !
                     </span>
 
-                    {error}
+                    <span>
+                        {error}
+                    </span>
 
                 </div>
 
@@ -180,22 +161,23 @@ const Register = ({ onSwitchToLogin }) => {
 
             <form onSubmit={handleSubmit}>
 
-
                 {/* Name */}
 
                 <div style={styles.field}>
 
-                    <label style={styles.label}>
+                    <label
+                        htmlFor="register-name"
+                        style={styles.label}
+                    >
                         Full name
                     </label>
 
                     <input
+                        id="register-name"
                         type="text"
                         value={name}
                         onChange={(event) =>
-                            setName(
-                                event.target.value
-                            )
+                            setName(event.target.value)
                         }
                         placeholder="Your name"
                         autoComplete="name"
@@ -210,17 +192,19 @@ const Register = ({ onSwitchToLogin }) => {
 
                 <div style={styles.field}>
 
-                    <label style={styles.label}>
+                    <label
+                        htmlFor="register-email"
+                        style={styles.label}
+                    >
                         Email address
                     </label>
 
                     <input
+                        id="register-email"
                         type="email"
                         value={email}
                         onChange={(event) =>
-                            setEmail(
-                                event.target.value
-                            )
+                            setEmail(event.target.value)
                         }
                         placeholder="you@example.com"
                         autoComplete="email"
@@ -235,13 +219,17 @@ const Register = ({ onSwitchToLogin }) => {
 
                 <div style={styles.field}>
 
-                    <label style={styles.label}>
+                    <label
+                        htmlFor="register-password"
+                        style={styles.label}
+                    >
                         Password
                     </label>
 
                     <div style={styles.passwordWrapper}>
 
                         <input
+                            id="register-password"
                             type={
                                 showPassword
                                     ? "text"
@@ -249,9 +237,7 @@ const Register = ({ onSwitchToLogin }) => {
                             }
                             value={password}
                             onChange={(event) =>
-                                setPassword(
-                                    event.target.value
-                                )
+                                setPassword(event.target.value)
                             }
                             placeholder="Minimum 6 characters"
                             autoComplete="new-password"
@@ -267,10 +253,14 @@ const Register = ({ onSwitchToLogin }) => {
                                 )
                             }
                             style={styles.showButton}
+                            aria-label={
+                                showPassword
+                                    ? "Hide password"
+                                    : "Show password"
+                            }
+                            aria-pressed={showPassword}
                         >
-                            {showPassword
-                                ? "Hide"
-                                : "Show"}
+                            {showPassword ? "Hide" : "Show"}
                         </button>
 
                     </div>
@@ -278,15 +268,19 @@ const Register = ({ onSwitchToLogin }) => {
                 </div>
 
 
-                {/* Confirm Password */}
+                {/* Confirm password */}
 
                 <div style={styles.field}>
 
-                    <label style={styles.label}>
+                    <label
+                        htmlFor="register-confirm-password"
+                        style={styles.label}
+                    >
                         Confirm password
                     </label>
 
                     <input
+                        id="register-confirm-password"
                         type="password"
                         value={confirmPassword}
                         onChange={(event) =>
@@ -303,8 +297,6 @@ const Register = ({ onSwitchToLogin }) => {
                 </div>
 
 
-                {/* Register */}
-
                 <button
                     type="submit"
                     disabled={loading}
@@ -315,15 +307,11 @@ const Register = ({ onSwitchToLogin }) => {
                             : {}),
                     }}
                 >
-
                     {loading
                         ? "Creating account..."
                         : "Create account  →"}
-
                 </button>
 
-
-                {/* Login */}
 
                 <div style={styles.switch}>
 
@@ -343,8 +331,16 @@ const Register = ({ onSwitchToLogin }) => {
 
 
                 <div style={styles.security}>
-                    🔒 Your password is securely hashed
-                    before storage.
+
+                    <span aria-hidden="true">
+                        🔒
+                    </span>
+
+                    <span>
+                        Your password is securely hashed
+                        before storage.
+                    </span>
+
                 </div>
 
             </form>
@@ -417,6 +413,7 @@ const styles = {
         background: "#8e3346",
         color: "#ffffff",
         fontWeight: "800",
+        flexShrink: 0,
     },
 
 
@@ -509,10 +506,13 @@ const styles = {
 
 
     security: {
+        display: "flex",
+        justifyContent: "center",
+        gap: "7px",
         marginTop: "16px",
-        textAlign: "center",
         color: "#657288",
         fontSize: "9px",
+        textAlign: "center",
     },
 };
 
