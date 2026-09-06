@@ -4,10 +4,12 @@
   "description": "Backend for DevPilot AI",
   "type": "module",
   "main": "src/server.js",
-  "scripts": {
-    "dev": "nodemon src/server.js",
-    "start": "node src/server.js"
-  },
+"scripts": {
+  "dev": "nodemon src/server.js",
+  "start": "node src/server.js",
+  "test": "vitest",
+  "test:run": "vitest run"
+},
   "keywords": [],
   "author": "Dhiraj Kumbhre",
   "license": "ISC",
@@ -19,9 +21,11 @@
     "jsonwebtoken": "^9.0.3",
     "mongoose": "^9.8.0",
     "openai": "^7.4.0",
+    "pdf-parse": "^2.4.5",
     "validator": "^13.15.35"
   },
   "devDependencies": {
-    "nodemon": "^3.1.14"
+    "nodemon": "^3.1.14",
+    "vitest": "^4.1.11"
   }
 }
