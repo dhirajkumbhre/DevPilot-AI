@@ -11,12 +11,18 @@
     "test:run": "vitest run",
     "preview": "vite preview"
   },
+
+
+  
   "dependencies": {
     "@monaco-editor/react": "^4.7.0",
     "axios": "^1.19.0",
     "react": "^19.2.8",
     "react-dom": "^19.2.8"
   },
+
+
+  
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@testing-library/jest-dom": "^7.0.1",
