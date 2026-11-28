@@ -35,6 +35,8 @@ import authenticateUser from "../middleware/auth.middleware.js";
 |
 */
 
+
+
 import {
     createProject,
     getUserProjects,
@@ -47,6 +49,8 @@ import {
 
 
 const router = express.Router();
+
+
 
 
 /*
@@ -77,6 +81,7 @@ router.post(
 | Returns all projects belonging to the logged-in user.
 |
 */
+
 
 router.get(
     "/",
@@ -158,6 +163,9 @@ router.put(
 | Deletes a project belonging to the logged-in user.
 |
 */
+
+
+
 
 router.delete(
     "/:id",
