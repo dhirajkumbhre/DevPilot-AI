@@ -1,4 +1,13 @@
 
+vi.mock("../src/services/embedding.service.js", () => ({
+    generateEmbeddings: vi.fn(async (texts) =>
+        texts.map((_, index) => [index + 1, index + 2])
+    ),
+}));
+
+
+import { describe, expect, test } from "vitest";
+
 import { beforeEach, describe, expect, test, vi } from "vitest";
 
 // Mock database operations so these tests don't need a real MongoDB connection.
@@ -28,28 +37,29 @@ describe("RAG service - indexProjectFile", () => {
         });
     });
 
-    test("splits project file content and saves chunks", async () => {
-        const result = await indexProjectFile(projectFile, {
-            chunkSize: 1000,
-            overlap: 100,
-        });
-
-        expect(DocumentChunk.bulkWrite).toHaveBeenCalledTimes(1);
-
-        const operations = DocumentChunk.bulkWrite.mock.calls[0][0];
-
-        expect(operations).toHaveLength(3);
-
-        expect(operations[0].updateOne.update.$set).toEqual({
-            project: "project-456",
-            projectFile: "file-123",
-            chunkIndex: 0,
-            content: "A".repeat(1000),
-        });
-
-        expect(result.chunkCount).toBe(3);
-        expect(result.projectFileId).toBe("file-123");
+test("splits project file content and saves chunks", async () => {
+    const result = await indexProjectFile(projectFile, {
+        chunkSize: 1000,
+        overlap: 100,
     });
+
+    expect(DocumentChunk.bulkWrite).toHaveBeenCalledTimes(1);
+
+    const operations = DocumentChunk.bulkWrite.mock.calls[0][0];
+
+    expect(operations).toHaveLength(3);
+
+    expect(operations[0].updateOne.update.$set).toEqual({
+        project: "project-456",
+        projectFile: "file-123",
+        chunkIndex: 0,
+        content: "A".repeat(1000),
+        embedding: [1, 2],
+    });
+
+    expect(result.chunkCount).toBe(3);
+    expect(result.projectFileId).toBe("file-123");
+});
 
     test("removes old chunks when the project file is empty", async () => {
         DocumentChunk.deleteMany.mockResolvedValueOnce({
@@ -100,18 +110,8 @@ test("removes outdated chunks when the file becomes shorter", async () => {
 });
 
 
-    test("clears old embeddings when updating chunks", async () => {
-        await indexProjectFile({
-            ...projectFile,
-            content: "Updated project content",
-        });
 
-        const operations = DocumentChunk.bulkWrite.mock.calls[0][0];
 
-        expect(operations[0].updateOne.update.$unset).toEqual({
-            embedding: "",
-        });
-    });
 
     test("rejects a missing project file", async () => {
         await expect(

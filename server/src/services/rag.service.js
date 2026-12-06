@@ -1,9 +1,9 @@
 
-import pdfParse from "pdf-parse";
+import { PDFParse } from "pdf-parse";
 import DocumentChunk from "../models/documentChunk.model.js";
 import { chunkText } from "../utils/ragChunk.utils.js";
+import { generateEmbeddings } from "./embedding.service.js";
 
-// Keep the existing chunking utility as the single source of truth.
 export { chunkText };
 
 // Extract readable text from an uploaded PDF.
@@ -12,17 +12,25 @@ export const extractPdfText = async (buffer) => {
         throw new Error("A valid PDF file buffer is required");
     }
 
-    const data = await pdfParse(buffer);
-    const text = data.text?.trim() || "";
+    const parser = new PDFParse({
+        data: buffer,
+    });
 
-    if (!text) {
-        throw new Error("No readable text found in the PDF");
+    try {
+        const result = await parser.getText();
+        const text = result.text?.trim() || "";
+
+        if (!text) {
+            throw new Error("No readable text found in the PDF");
+        }
+
+        return text;
+    } finally {
+        await parser.destroy();
     }
-
-    return text;
 };
 
-// Split a project's file content and save the chunks in MongoDB.
+// Split a project file, generate embeddings and store the chunks.
 export const indexProjectFile = async (
     projectFile,
     { chunkSize = 1200, overlap = 200 } = {}
@@ -44,7 +52,6 @@ export const indexProjectFile = async (
     const chunks = chunkText(projectFile.content, chunkSize, overlap);
     const projectFileId = projectFile._id;
 
-    // If the file is now empty, remove any chunks from its previous version.
     if (chunks.length === 0) {
         const result = await DocumentChunk.deleteMany({
             projectFile: projectFileId,
@@ -55,6 +62,13 @@ export const indexProjectFile = async (
             chunkCount: 0,
             removedCount: result.deletedCount ?? 0,
         };
+    }
+
+    // Generate one embedding for every chunk.
+    const embeddings = await generateEmbeddings(chunks);
+
+    if (embeddings.length !== chunks.length) {
+        throw new Error("Embedding count does not match chunk count");
     }
 
     const operations = chunks.map((content, chunkIndex) => ({
@@ -69,20 +83,15 @@ export const indexProjectFile = async (
                     projectFile: projectFileId,
                     chunkIndex,
                     content,
-                },
-                // Old embeddings are no longer valid after the content changes.
-                $unset: {
-                    embedding: "",
+                    embedding: embeddings[chunkIndex],
                 },
             },
             upsert: true,
         },
     }));
 
-    // Update existing chunks or insert new ones.
     await DocumentChunk.bulkWrite(operations);
 
-    // Remove chunks left over if the file became shorter.
     const cleanupResult = await DocumentChunk.deleteMany({
         projectFile: projectFileId,
         chunkIndex: { $gte: chunks.length },

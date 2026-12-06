@@ -22,7 +22,7 @@
 
 import Project from "../models/project.model.js";
 import ProjectFile from "../models/projectFile.model.js";
-
+import { indexProjectFile } from "./rag.service.js";
 /*
 |--------------------------------------------------------------------------
 | Create Project
@@ -254,9 +254,19 @@ export const getProjectFilesService = async ({
         ];
 
 
-        files = await ProjectFile.insertMany(
-            starterFiles
+files = await ProjectFile.insertMany(starterFiles);
+
+// Create searchable chunks for each starter file.
+for (const file of files) {
+    try {
+        await indexProjectFile(file);
+    } catch (error) {
+        console.error(
+            `RAG indexing failed for ${file.path}:`,
+            error.message
         );
+    }
+}
     }
 
 
@@ -340,11 +350,33 @@ export const updateProjectFileService = async ({
     }
 
 
-    /*
-    ----------------------------------------------------------------------
-    | Step 4: Return Updated File
-    ----------------------------------------------------------------------
-    */
+/*
+|--------------------------------------------------------------------------
+| Step 4: Index Updated File
+|--------------------------------------------------------------------------
+*/
 
-    return file;
+let indexingStatus = "completed";
+
+try {
+    await indexProjectFile(file);
+} catch (error) {
+    indexingStatus = "failed";
+
+    console.error(
+        `RAG indexing failed for ${file.path}:`,
+        error.message
+    );
+}
+
+/*
+|--------------------------------------------------------------------------
+| Step 5: Return Updated File
+|--------------------------------------------------------------------------
+*/
+
+return {
+    ...file.toObject(),
+    indexingStatus,
+};
 };

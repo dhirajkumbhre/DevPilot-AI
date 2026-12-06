@@ -1,3 +1,4 @@
+
 import mongoose from "mongoose";
 
 const documentChunkSchema = new mongoose.Schema(
@@ -25,10 +26,8 @@ const documentChunkSchema = new mongoose.Schema(
         content: {
             type: String,
             required: true,
-            trim: true,
         },
 
-        // This stays empty until we add the embedding step.
         embedding: {
             type: [Number],
             default: undefined,
@@ -39,8 +38,6 @@ const documentChunkSchema = new mongoose.Schema(
     }
 );
 
-
-// A file should not accidentally contain two chunks with the same index.
 documentChunkSchema.index(
     {
         projectFile: 1,
