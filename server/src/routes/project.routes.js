@@ -13,7 +13,13 @@
 */
 
 import express from "express";
+import {
+    uploadProjectZip,
+} from "../controllers/project.controller.js";
 
+import {
+    uploadProjectZip as uploadZipMiddleware,
+} from "../middleware/upload.middleware.js";
 /*
 --------------------------------------------------------------
 | Authentication Middleware
@@ -66,6 +72,12 @@ router.post(
     createProject
 );
 
+router.post(
+    "/:id/upload/zip",
+    authenticateUser,
+    uploadZipMiddleware,
+    uploadProjectZip
+);
 
 /*
 ==============================================================

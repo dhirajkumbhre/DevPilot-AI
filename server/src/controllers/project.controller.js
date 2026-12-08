@@ -27,6 +27,7 @@ import {
     deleteProjectService,
     getProjectFilesService,
     updateProjectFileService,
+    uploadProjectZipService,
 } from "../services/project.service.js";
 
 
@@ -498,6 +499,77 @@ export const updateProjectFile = async (req, res) => {
             message:
                 error.message,
 
+        });
+
+    }
+
+};
+
+
+/*
+|--------------------------------------------------------------------------
+| Upload Project ZIP
+|--------------------------------------------------------------------------
+|
+| POST /api/projects/:id/upload/zip
+|
+| Receives a ZIP file and uploads its contents
+| into the selected project.
+|
+|--------------------------------------------------------------------------
+*/
+
+export const uploadProjectZip = async (req, res) => {
+
+    try {
+
+        // Check whether a ZIP file was received.
+
+        if (!req.file) {
+            return res.status(400).json({
+                success: false,
+                message: "Please select a ZIP file",
+            });
+        }
+
+
+        // Check the uploaded file extension.
+
+        if (!req.file.originalname.toLowerCase().endsWith(".zip")) {
+            return res.status(400).json({
+                success: false,
+                message: "Only ZIP files are allowed",
+            });
+        }
+
+
+        // Upload and index project files.
+
+        const result = await uploadProjectZipService({
+            projectId: req.params.id,
+            userId: req.user.userId,
+            buffer: req.file.buffer,
+        });
+
+
+        return res.status(200).json({
+            success: true,
+            message: "Project uploaded successfully",
+            data: result,
+        });
+
+    } catch (error) {
+
+        console.error("Project ZIP upload error:", error);
+
+        const statusCode =
+            error.message === "Project not found"
+                ? 404
+                : 400;
+
+        return res.status(statusCode).json({
+            success: false,
+            message: error.message || "Failed to upload project",
         });
 
     }
