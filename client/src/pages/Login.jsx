@@ -113,21 +113,22 @@ const Login = ({ onSwitchToRegister }) => {
                 Error
             ------------------------------------------------------ */}
 
-            {error && (
+{error && (
+    <div
+        style={styles.error}
+        role="alert"
+        aria-live="assertive"
+    >
+        <span
+            style={styles.errorIcon}
+            aria-hidden="true"
+        >
+            !
+        </span>
 
-                <div style={styles.error}>
-
-                    <span style={styles.errorIcon}>
-                        !
-                    </span>
-
-                    <span>
-                        {error}
-                    </span>
-
-                </div>
-
-            )}
+        <span>{error}</span>
+    </div>
+)}
 
 
             {/* ------------------------------------------------------
@@ -210,19 +211,21 @@ const Login = ({ onSwitchToRegister }) => {
                             style={styles.input}
                         />
 
-                        <button
-                            type="button"
-                            onClick={() =>
-                                setShowPassword(
-                                    (value) => !value
-                                )
-                            }
-                            style={styles.passwordButton}
-                        >
-                            {showPassword
-                                ? "Hide"
-                                : "Show"}
-                        </button>
+<button
+    type="button"
+    onClick={() =>
+        setShowPassword((value) => !value)
+    }
+    style={styles.passwordButton}
+    aria-label={
+        showPassword
+            ? "Hide password"
+            : "Show password"
+    }
+    aria-pressed={showPassword}
+>
+    {showPassword ? "Hide" : "Show"}
+</button>
 
                     </div>
 

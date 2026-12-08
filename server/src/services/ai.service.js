@@ -1,38 +1,17 @@
+
 /*
 |--------------------------------------------------------------------------
 | DevPilot AI Service
 |--------------------------------------------------------------------------
 |
-| This service communicates with our locally running Ollama AI.
+| Communicates with the local Ollama model and provides project-aware
+| context using project files and semantic code retrieval.
 |
-| DevPilot can understand:
-|
-| 1. The selected project
-| 2. The selected file
-| 3. The actual code inside that file
-|
-| Flow:
-|
-| Controller
-|     ↓
-| AI Service
-|     ↓
-| Verify Project Ownership
-|     ↓
-| Find Selected File
-|     ↓
-| Build AI Context
-|     ↓
-| Ollama
-|     ↓
-| Llama 3.2
-|
-|--------------------------------------------------------------------------
 */
 
 import Project from "../models/project.model.js";
 import ProjectFile from "../models/projectFile.model.js";
-
+import { searchProjectContext } from "./retrieval.service.js";
 
 const OLLAMA_URL =
     process.env.OLLAMA_URL ||
@@ -42,85 +21,17 @@ const OLLAMA_MODEL =
     process.env.OLLAMA_MODEL ||
     "llama3.2";
 
-
-
 /*
 |--------------------------------------------------------------------------
 | Build Project Context
 |--------------------------------------------------------------------------
 */
 
-const buildProjectContext = (files, selectedFileId) => {
-
-    const MAX_CONTEXT_LENGTH = 30000;
-
-    let context = `
-PROJECT FILES
-=============
-
-`;
-
-    const orderedFiles = [...files].sort((a, b) => {
-
-        if (
-            a._id.toString() ===
-            selectedFileId?.toString()
-        ) {
-            return -1;
-        }
-
-        if (
-            b._id.toString() ===
-            selectedFileId?.toString()
-        ) {
-            return 1;
-        }
-
-        return a.path.localeCompare(b.path);
-    });
-
-    for (const file of orderedFiles) {
-
-        const fileBlock = `
---- ${file.path} ---
-${file.content || "This file is empty."}
-
-`;
-
-        if (
-            context.length +
-            fileBlock.length >
-            MAX_CONTEXT_LENGTH
-        ) {
-            break;
-        }
-
-        context += fileBlock;
-    }
-
-    return context;
-};
 
 
 /*
 |--------------------------------------------------------------------------
 | Generate AI Response
-|--------------------------------------------------------------------------
-|
-| Receives:
-|
-| message
-|     Developer's question.
-|
-| projectId
-|   Currently opened project.
-|
-| fileId
-|     Currently selected file.
-|
-| userId
-|     Authenticated user's ID.
-|
 |--------------------------------------------------------------------------
 */
 
@@ -130,79 +41,31 @@ export const generateAIResponse = async ({
     fileId,
     userId,
 }) => {
-
-    /*
-    |--------------------------------------------------------------------------
-    | Project Context
-    |--------------------------------------------------------------------------
-    */
-
     let projectContext = "";
-
-
-    /*
-    |--------------------------------------------------------------------------
-    | File Context
-    |--------------------------------------------------------------------------
-    */
-
     let fileContext = "";
-
+    let ragContext = "";
 
     /*
     |--------------------------------------------------------------------------
-    | Verify Project
+    | Verify Project Ownership
     |--------------------------------------------------------------------------
     */
 
     if (projectId) {
-
-        /*
-        ----------------------------------------------------------------------
-        Find project belonging to authenticated user.
-        ----------------------------------------------------------------------
-        */
-
         const project = await Project.findOne({
-
             _id: projectId,
-
             owner: userId,
-
         });
 
-
-
-        
-
-
-        /*
-        ----------------------------------------------------------------------
-        Project not found.
-        ----------------------------------------------------------------------
-        */
-
         if (!project) {
-
-            throw new Error(
-                "Project not found"
-            );
-
+            throw new Error("Project not found");
         }
 
 
-
-        const projectFiles = await ProjectFile.find({
-            project: projectId,
-        }).sort({
-            path: 1,
-        });
-
-
         /*
-        ----------------------------------------------------------------------
-        Build project information.
-        ----------------------------------------------------------------------
+        |--------------------------------------------------------------------------
+        | Project Information
+        |--------------------------------------------------------------------------
         */
 
         projectContext = `
@@ -216,7 +79,6 @@ Project Description:
 ${project.description || "No description provided."}
 `;
 
-
         /*
         |--------------------------------------------------------------------------
         | Selected File
@@ -224,49 +86,14 @@ ${project.description || "No description provided."}
         */
 
         if (fileId) {
-
-            /*
-            ------------------------------------------------------------------
-            Find selected file.
-
-            IMPORTANT:
-
-            We check both fileId and projectId.
-
-            This prevents a user from requesting a file
-            belonging to another project.
-            ------------------------------------------------------------------
-            */
-
             const file = await ProjectFile.findOne({
-
                 _id: fileId,
-
                 project: projectId,
-
             });
 
-
-            /*
-            ------------------------------------------------------------------
-            File not found.
-            ------------------------------------------------------------------
-            */
-
             if (!file) {
-
-                throw new Error(
-                    "Project file not found"
-                );
-
+                throw new Error("Project file not found");
             }
-
-
-            /*
-            ------------------------------------------------------------------
-            Build file context.
-            ------------------------------------------------------------------
-            */
 
             fileContext = `
 SELECTED FILE
@@ -282,15 +109,56 @@ ${file.content || "This file is empty."}
 
 --------------------
 `;
-
-projectContext += buildProjectContext(
-    projectFiles,
-    fileId
-);
         }
 
-    }
+        /*
+        |--------------------------------------------------------------------------
+        | Full Project Context
+        |--------------------------------------------------------------------------
+        */
 
+
+
+/*
+|--------------------------------------------------------------------------
+| Semantic Code Retrieval
+|--------------------------------------------------------------------------
+*/
+
+try {
+    const relevantChunks = await searchProjectContext(
+        projectId,
+        message,
+        5
+    );
+
+    console.log(
+        `[RAG] Retrieved ${relevantChunks.length} chunks`
+    );
+
+    relevantChunks.forEach((chunk, index) => {
+        console.log(
+            `[RAG] ${index + 1}. ${chunk.filePath} | Score: ${chunk.score.toFixed(3)}`
+        );
+    });
+
+    if (relevantChunks.length > 0) {
+        ragContext = `
+RELEVANT PROJECT CODE (SEMANTIC SEARCH)
+=======================================
+
+${relevantChunks.map((chunk, index) => `
+[${index + 1}] File: ${chunk.filePath}
+Relevance: ${chunk.score.toFixed(3)}
+
+${chunk.content}
+`).join("\n")}
+`;
+    }
+} catch (error) {
+    console.error("[RAG] Retrieval failed:", error);
+}
+    }
 
     /*
     |--------------------------------------------------------------------------
@@ -299,7 +167,6 @@ projectContext += buildProjectContext(
     */
 
     const prompt = `
-
 You are DevPilot AI.
 
 You are an AI-powered software development assistant.
@@ -317,12 +184,11 @@ Your job is to help developers:
 - understand errors
 - suggest useful tests
 
-
 ${projectContext}
-
 
 ${fileContext}
 
+${ragContext}
 
 DEVELOPER QUESTION
 ==================
@@ -340,11 +206,11 @@ IMPORTANT GENERAL RULES
    when answering questions about that file.
 
 3. When project files are provided, use them to understand
-     relationships between files and the project's implementation.
+   relationships between files and the project's implementation.
 
 4. Do not assume that every project file is relevant to
-     every question. Use only the files that help answer
-     the developer's question.
+   every question. Use only the files that help answer
+   the developer's question.
 
 5. Base technical claims on the code and information
    actually provided in the context.
@@ -373,6 +239,14 @@ IMPORTANT GENERAL RULES
 
 13. Do not create problems simply to make an answer
     appear more detailed.
+
+14. Use semantically retrieved code chunks when they
+    are relevant to the developer's question.
+
+15. When using retrieved code, mention its actual file path.
+
+16. Retrieved chunks may represent only part of a file.
+    Do not assume they contain the entire implementation.
 
 
 CODE REVIEW RULES
@@ -532,9 +406,7 @@ If something cannot be determined from the provided
 file, explicitly say that it cannot be determined.
 
 Always prioritize correctness over the number of findings.
-
 `;
-
 
     /*
     |--------------------------------------------------------------------------
@@ -542,30 +414,21 @@ Always prioritize correctness over the number of findings.
     |--------------------------------------------------------------------------
     */
 
-    const response = await fetch(
-        OLLAMA_URL,
-        {
+    const response = await fetch(OLLAMA_URL, {
+        method: "POST",
 
-            method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+        },
 
-            headers: {
+        body: JSON.stringify({
+            model: OLLAMA_MODEL,
 
-                "Content-Type":
-                    "application/json",
+            messages: [
+                {
+                    role: "system",
 
-            },
-
-            body: JSON.stringify({
-
-                model: OLLAMA_MODEL,
-
-                messages: [
-
-                    {
-                        role: "system",
-
-                        content:
-                            `
+                    content: `
 You are DevPilot AI.
 
 You are a careful software development assistant.
@@ -581,26 +444,18 @@ in the provided code.
 Never report a theoretical issue as an actual bug.
 
 Accuracy is more important than the number of findings.
-                            `.trim(),
+                    `.trim(),
+                },
 
-                    },
+                {
+                    role: "user",
+                    content: prompt,
+                },
+            ],
 
-                    {
-                        role: "user",
-
-                        content: prompt,
-
-                    },
-
-                ],
-
-                stream: false,
-
-            }),
-
-        }
-    );
-
+            stream: false,
+        }),
+    });
 
     /*
     |--------------------------------------------------------------------------
@@ -609,23 +464,8 @@ Accuracy is more important than the number of findings.
     */
 
     if (!response.ok) {
-
-        throw new Error(
-            "Ollama AI request failed"
-        );
-
+        throw new Error("Ollama AI request failed");
     }
-
-
-    /*
-    |--------------------------------------------------------------------------
-    | Convert Ollama Response
-    |--------------------------------------------------------------------------
-    */
-
-    const data =
-        await response.json();
-
 
     /*
     |--------------------------------------------------------------------------
@@ -633,24 +473,11 @@ Accuracy is more important than the number of findings.
     |--------------------------------------------------------------------------
     */
 
-    if (
-        !data.message ||
-        !data.message.content
-    ) {
+    const data = await response.json();
 
-        throw new Error(
-            "Invalid response received from Ollama"
-        );
-
+    if (!data.message || !data.message.content) {
+        throw new Error("Invalid response received from Ollama");
     }
 
-
-    /*
-    |--------------------------------------------------------------------------
-    | Return AI Response
-    |--------------------------------------------------------------------------
-    */
-
     return data.message.content;
-
 };
