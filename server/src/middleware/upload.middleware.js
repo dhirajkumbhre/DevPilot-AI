@@ -32,7 +32,7 @@ export const uploadProjectFiles = multer({
 
     limits: {
         files: 25,
-        fileSize: 2 * 1024 * 1024,
+        fileSize: 50 * 1024 * 1024,
     },
 
 }).array("files", 25);
@@ -49,13 +49,9 @@ export const uploadProjectFiles = multer({
 */
 
 export const uploadProjectZip = multer({
-
     storage,
-
     limits: {
         files: 1,
-        fileSize: 20 * 1024 * 1024,
+        fileSize: 100 * 1024 * 1024,
     },
-
 }).single("file");
-

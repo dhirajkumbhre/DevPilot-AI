@@ -8,9 +8,9 @@ import yauzl from "yauzl";
 */
 
 const MAX_FILES = 500;
+const MAX_ENTRIES = 50000;
 const MAX_FILE_SIZE = 2 * 1024 * 1024;
-const MAX_TOTAL_SIZE = 20 * 1024 * 1024;
-
+const MAX_TOTAL_SIZE = 100 * 1024 * 1024;
 /*
 |--------------------------------------------------------------------------
 | Folders That Should Not Be Uploaded
@@ -251,10 +251,10 @@ export const extractProjectZip = async (buffer) => {
 
                         entryCount++;
 
-                        if (entryCount > MAX_FILES * 2) {
-                            fail("ZIP contains too many entries");
-                            return;
-                        }
+if (entryCount > MAX_ENTRIES) {
+    fail("ZIP contains too many entries");
+    return;
+}
 
                         const filePath = entry.fileName;
 

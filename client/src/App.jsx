@@ -196,7 +196,7 @@ function App() {
                 <div style={styles.brand}>
 
                     <div style={styles.smallLogo}>
-                        ☠️
+                        👨🏼‍💻
                     </div>
 
                     <div>
