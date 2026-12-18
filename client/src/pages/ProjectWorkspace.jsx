@@ -21,6 +21,7 @@ import { useEffect, useState } from "react";
 import {
     getProjectFiles,
     updateProjectFile,
+    uploadProjectZip,
 } from "../services/project.service.js";
 
 import AIChat from "../components/AIChat.jsx";
@@ -172,6 +173,13 @@ const ProjectWorkspace = ({
         useState("");
 
 
+
+        // ZIP upload status
+const [uploading, setUploading] = useState(false);
+const [uploadError, setUploadError] = useState("");
+const [uploadSuccess, setUploadSuccess] = useState("");
+
+
     /*
     |--------------------------------------------------------------------------
     | AI Proposed Change
@@ -286,6 +294,61 @@ const ProjectWorkspace = ({
     | Select File
     |--------------------------------------------------------------------------
     */
+
+   
+    
+const handleZipUpload = async (event) => {
+    const zipFile = event.target.files?.[0];
+
+    if (!zipFile) return;
+
+    if (!zipFile.name.toLowerCase().endsWith(".zip")) {
+        setUploadError("Please select a ZIP file.");
+        event.target.value = "";
+        return;
+    }
+
+    try {
+        setUploading(true);
+        setUploadError("");
+        setUploadSuccess("");
+
+        const result = await uploadProjectZip(
+            project._id,
+            zipFile
+        );
+
+        // Reload files after successful upload
+        const loadedFiles = await getProjectFiles(project._id);
+
+        setFiles(loadedFiles);
+
+        const currentFile = loadedFiles.find(
+            (file) => file._id === selectedFile?._id
+        );
+
+        const nextFile = currentFile || loadedFiles[0] || null;
+
+        setSelectedFile(nextFile);
+        setFileContent(nextFile?.content || "");
+        setProposedChange(null);
+
+        setUploadSuccess(
+            `ZIP uploaded successfully. ${result.uploadedCount ?? loadedFiles.length} files uploaded.`
+        );
+
+    } catch (err) {
+        setUploadError(
+            err.message || "ZIP upload failed."
+        );
+    } finally {
+        setUploading(false);
+        event.target.value = "";
+    }
+};
+
+
+
 
     const handleSelectFile = (
         file
@@ -811,141 +874,151 @@ const ProjectWorkspace = ({
             <main className="workspace-shell">
 
 
-                {/* ==========================================================
-                    LEFT: FILE EXPLORER
-                ========================================================== */}
+               
+{/* ==========================================================
+    LEFT: FILE EXPLORER
+========================================================== */}
 
-                <aside className="file-explorer">
+<aside className="file-explorer">
 
-                    <div className="panel-heading">
+    <div className="panel-heading">
 
-                        <div>
+        <div>
 
-                            <span className="panel-title">
-                                Explorer
-                            </span>
+            <span className="panel-title">
+                Explorer
+            </span>
 
-                            <span className="panel-subtitle">
-                                Project files
-                            </span>
+            <span className="panel-subtitle">
+                Project files
+            </span>
 
-                        </div>
+            {/* ZIP Upload Input */}
+            <input
+                type="file"
+                accept=".zip,application/zip"
+                id="project-zip-input"
+                hidden
+                disabled={uploading}
+                onChange={handleZipUpload}
+            />
 
+            {/* ZIP Upload Button */}
+            <label
+                htmlFor="project-zip-input"
+                className="primary-button"
+                style={{
+                    cursor: uploading ? "not-allowed" : "pointer",
+                    opacity: uploading ? 0.6 : 1,
+                }}
+            >
+                {uploading ? "Uploading..." : "↑ Upload ZIP"}
+            </label>
 
-                        <span className="file-count">
-                            {files.length}
-                        </span>
+        </div>
 
-                    </div>
+        <span className="file-count">
+            {files.length}
+        </span>
 
+    </div>
 
-                    <div className="file-tree">
+    {/* ZIP Upload Messages */}
+    {uploadError && (
+        <div className="save-error-banner">
+            {uploadError}
+        </div>
+    )}
 
-                        {files.length === 0 ? (
+    {uploadSuccess && (
+        <div className="save-status saved">
+            {uploadSuccess}
+        </div>
+    )}
 
-                            <div className="empty-files">
+    {/* FILE TREE */}
+    <div className="file-tree">
 
-                                <div className="empty-files-icon">
-                                    📁
-                                </div>
+        {files.length === 0 ? (
 
-                                <strong>
-                                    No files
-                                </strong>
+            <div className="empty-files">
 
-                                <span>
-                                    This project has no files yet.
-                                </span>
+                <div className="empty-files-icon">
+                    📁
+                </div>
 
-                            </div>
+                <strong>
+                    No files
+                </strong>
 
-                        ) : (
+                <span>
+                    This project has no files yet.
+                </span>
 
-                            files.map(
-                                (file) => (
+            </div>
 
-                                    <button
-                                        key={file._id}
+        ) : (
 
-                                        className={
-                                            `file-row ${
-                                                selectedFile?._id ===
-                                                file._id
-                                                    ? "active"
-                                                    : ""
-                                            }`
-                                        }
+            files.map((file) => (
 
-                                        onClick={() =>
-                                            handleSelectFile(
-                                                file
-                                            )
-                                        }
+                <button
+                    key={file._id}
+                    className={
+                        `file-row ${
+                            selectedFile?._id === file._id
+                                ? "active"
+                                : ""
+                        }`
+                    }
+                    onClick={() => handleSelectFile(file)}
+                    title={file.path}
+                >
 
-                                        title={
-                                            file.path
-                                        }
-                                    >
+                    <span
+                        className={
+                            `file-type type-${getFileIcon(file.path)}`
+                        }
+                    >
+                        {getFileIcon(file.path)}
+                    </span>
 
-                                        <span
-                                            className={
-                                                `file-type type-${getFileIcon(
-                                                    file.path
-                                                )}`
-                                            }
-                                        >
-                                            {getFileIcon(
-                                                file.path
-                                            )}
-                                        </span>
+                    <span className="file-path">
+                        {file.path}
+                    </span>
 
+                    {selectedFile?._id === file._id &&
+                        saveStatus === "unsaved" && (
 
-                                        <span className="file-path">
+                        <span className="unsaved-dot" />
 
-                                            {file.path}
+                    )}
 
-                                        </span>
+                </button>
 
+            ))
 
-                                        {selectedFile?._id ===
-                                            file._id &&
-                                            saveStatus ===
-                                                "unsaved" && (
+        )}
 
-                                            <span
-                                                className="unsaved-dot"
-                                            />
+    </div>
 
-                                        )}
+    {/* EXPLORER FOOTER */}
+    <div className="explorer-footer">
 
-                                    </button>
+        <span>
+            WORKSPACE
+        </span>
 
-                                )
-                            )
+        <span className="footer-online">
 
-                        )}
+            <span className="tiny-dot" />
 
-                    </div>
+            Connected
 
+        </span>
 
-                    <div className="explorer-footer">
+    </div>
 
-                        <span>
-                            WORKSPACE
-                        </span>
-
-                        <span className="footer-online">
-
-                            <span className="tiny-dot" />
-
-                            Connected
-
-                        </span>
-
-                    </div>
-
-                </aside>
-
+</aside>
 
                 {/* ==========================================================
                     CENTER: CODE EDITOR

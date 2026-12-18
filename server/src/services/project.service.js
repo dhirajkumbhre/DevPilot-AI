@@ -19,10 +19,10 @@
 |
 |--------------------------------------------------------------------------
 */
-
+import { extractProjectZip } from "../utils/zip.utils.js";
 import Project from "../models/project.model.js";
 import ProjectFile from "../models/projectFile.model.js";
-
+import { indexProjectFile } from "./rag.service.js";
 /*
 |--------------------------------------------------------------------------
 | Create Project
@@ -130,6 +130,137 @@ export const updateProjectService = async ({
     return project;
 };
 
+
+/*
+|--------------------------------------------------------------------------
+| Upload Project ZIP
+|--------------------------------------------------------------------------
+|
+| Receives a ZIP buffer, extracts its project files,
+| saves them in MongoDB and indexes them for RAG.
+|
+|--------------------------------------------------------------------------
+*/
+
+export const uploadProjectZipService = async ({
+    projectId,
+    userId,
+    buffer,
+}) => {
+
+    // Step 1: Verify project ownership.
+
+    const project = await Project.findOne({
+        _id: projectId,
+        owner: userId,
+    });
+
+    if (!project) {
+        throw new Error("Project not found");
+    }
+
+
+    // Step 2: Extract files from ZIP.
+
+    const extractedFiles = await extractProjectZip(buffer);
+
+    if (extractedFiles.length === 0) {
+        throw new Error(
+            "No supported text files found in the ZIP"
+        );
+    }
+
+
+    // Step 3: Check for duplicate paths.
+
+    const paths = extractedFiles.map(
+        (file) => file.path
+    );
+
+    if (new Set(paths).size !== paths.length) {
+        throw new Error(
+            "ZIP contains duplicate file paths"
+        );
+    }
+
+
+    // Step 4: Insert new files or update existing files.
+
+    const operations = extractedFiles.map((file) => ({
+        updateOne: {
+            filter: {
+                project: projectId,
+                path: file.path,
+            },
+
+            update: {
+                $set: {
+                    content: file.content,
+                },
+
+                $setOnInsert: {
+                    project: projectId,
+                    path: file.path,
+                },
+            },
+
+            upsert: true,
+        },
+    }));
+
+    await ProjectFile.bulkWrite(operations);
+
+
+    // Step 5: Retrieve the uploaded file documents.
+
+    const savedFiles = await ProjectFile.find({
+        project: projectId,
+        path: {
+            $in: paths,
+        },
+    }).sort({
+        path: 1,
+    });
+
+
+    // Step 6: Index uploaded files for AI search.
+
+    let indexedCount = 0;
+    let failedCount = 0;
+
+    for (const file of savedFiles) {
+
+        try {
+
+            await indexProjectFile(file);
+
+            indexedCount++;
+
+        } catch (error) {
+
+            failedCount++;
+
+            console.error(
+                `RAG indexing failed for ${file.path}:`,
+                error.message
+            );
+
+        }
+
+    }
+
+
+    // Step 7: Return upload summary.
+
+    return {
+        projectId,
+        uploadedCount: savedFiles.length,
+        indexedCount,
+        failedCount,
+        files: savedFiles,
+    };
+
+};
 
 /*
 |--------------------------------------------------------------------------
@@ -254,9 +385,19 @@ export const getProjectFilesService = async ({
         ];
 
 
-        files = await ProjectFile.insertMany(
-            starterFiles
+files = await ProjectFile.insertMany(starterFiles);
+
+// Create searchable chunks for each starter file.
+for (const file of files) {
+    try {
+        await indexProjectFile(file);
+    } catch (error) {
+        console.error(
+            `RAG indexing failed for ${file.path}:`,
+            error.message
         );
+    }
+}
     }
 
 
@@ -340,11 +481,33 @@ export const updateProjectFileService = async ({
     }
 
 
-    /*
-    ----------------------------------------------------------------------
-    | Step 4: Return Updated File
-    ----------------------------------------------------------------------
-    */
+/*
+|--------------------------------------------------------------------------
+| Step 4: Index Updated File
+|--------------------------------------------------------------------------
+*/
 
-    return file;
+let indexingStatus = "completed";
+
+try {
+    await indexProjectFile(file);
+} catch (error) {
+    indexingStatus = "failed";
+
+    console.error(
+        `RAG indexing failed for ${file.path}:`,
+        error.message
+    );
+}
+
+/*
+|--------------------------------------------------------------------------
+| Step 5: Return Updated File
+|--------------------------------------------------------------------------
+*/
+
+return {
+    ...file.toObject(),
+    indexingStatus,
+};
 };

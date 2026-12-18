@@ -362,3 +362,57 @@ export const updateProjectFile = async (
 
     return data.file;
 };
+
+
+
+/*
+|--------------------------------------------------------------------------
+| Upload Project ZIP
+|--------------------------------------------------------------------------
+|
+| POST /api/projects/:id/upload/zip
+|
+| Uploads a ZIP file and extracts project files.
+|
+|--------------------------------------------------------------------------
+*/
+
+export const uploadProjectZip = async (
+    projectId,
+    zipFile
+) => {
+
+    const formData = new FormData();
+
+    formData.append("file", zipFile);
+
+
+    const response = await fetch(
+        `${API_URL}/${projectId}/upload/zip`,
+        {
+            method: "POST",
+
+            headers: {
+                Authorization:
+                    `Bearer ${localStorage.getItem("token")}`,
+            },
+
+            body: formData,
+        }
+    );
+
+
+    const data = await response.json();
+
+
+    if (!response.ok) {
+
+        throw new Error(
+            data.message ||
+            "Failed to upload project ZIP"
+        );
+    }
+
+
+    return data;
+};

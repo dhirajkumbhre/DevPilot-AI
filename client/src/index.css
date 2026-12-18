@@ -5,8 +5,9 @@ DevPilot AI - Global Styles
 
 These styles apply to the entire React application.
 
-We are keeping the first version simple.
-Later we'll build the proper UI and styling system.
+Accessibility rules are kept here so common behavior such as
+keyboard focus and reduced motion works consistently across
+the application.
 --------------------------------------------------------------
 */
 
@@ -44,4 +45,54 @@ Button
 
 button {
     cursor: pointer;
+}
+
+
+/*
+--------------------------------------------------------------
+Keyboard Focus
+--------------------------------------------------------------
+
+:focus-visible shows a focus indicator when the user navigates
+with a keyboard without adding an unnecessary outline to every
+mouse click.
+*/
+
+:focus-visible {
+    outline: 3px solid #005fcc;
+    outline-offset: 2px;
+}
+
+
+/*
+--------------------------------------------------------------
+Disabled Controls
+--------------------------------------------------------------
+*/
+
+button:disabled,
+input:disabled {
+    cursor: not-allowed;
+}
+
+
+/*
+--------------------------------------------------------------
+Reduced Motion
+--------------------------------------------------------------
+
+Some users ask their operating system to reduce animations
+because motion can cause discomfort or make interfaces harder
+to use.
+*/
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        scroll-behavior: auto !important;
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+    }
 }
